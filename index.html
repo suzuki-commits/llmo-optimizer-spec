@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>llmo-optimizer 設計書 | LLMO対策 診断・実装システム</title>
+<meta name="description" content="対象URLを1本入れるだけで、生成AI検索に引用・言及されやすくするための施策（LLMO対策）を診断し、実装ファイル一式まで生成するシステムの設計書。">
+<meta name="color-scheme" content="light">
+<style>
+  :root{
+    --navy:#0068B6;
+    --navy-dark:#004a82;
+    --navy-deep:#013a66;
+    --navy-tint:#e9f2fb;
+    --navy-tint2:#f4f9fd;
+    --vermilion:#FB4113;
+    --vermilion-tint:#fdece7;
+    --ink:#221714;
+    --ink-soft:#4c443f;
+    --muted:#71797f;
+    --paper:#ffffff;
+    --paper-alt:#f6f8fb;
+    --border:#e2e8ef;
+    --border-strong:#cfd8e2;
+    --code-bg:#1b2431;
+    --code-fg:#d3dbe6;
+    --code-comment:#82a086;
+    --shadow:0 1px 2px rgba(34,23,20,.05), 0 8px 24px rgba(1,58,102,.06);
+    --font: system-ui, -apple-system, "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", "Meiryo", sans-serif;
+    --mono: ui-monospace, "SFMono-Regular", Consolas, "Courier New", "Hiragino Kaku Gothic ProN", monospace;
+  }
+  *,*::before,*::after{box-sizing:border-box}
+  html{scroll-behavior:smooth; scroll-padding-top:24px; -webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--paper); color:var(--ink);
+    font-family:var(--font); line-height:1.8; font-size:16px;
+    text-rendering:optimizeLegibility; -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+  }
+  a{color:var(--navy); text-decoration:none}
+  a:hover{text-decoration:underline}
+
+  /* ---------- Hero ---------- */
+  .hero{
+    position:relative; color:#fff; overflow:hidden;
+    background:
+      radial-gradient(1200px 380px at 85% -10%, rgba(251,65,19,.28), transparent 60%),
+      linear-gradient(135deg, var(--navy) 0%, var(--navy-dark) 55%, var(--navy-deep) 100%);
+    padding:64px 24px 56px;
+  }
+  .hero::after{
+    content:""; position:absolute; inset:0; pointer-events:none;
+    background-image:
+      linear-gradient(rgba(255,255,255,.06) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.06) 1px, transparent 1px);
+    background-size:44px 44px; opacity:.5;
+    mask-image:linear-gradient(180deg, #000, transparent 78%);
+  }
+  .hero-inner{max-width:1180px; margin:0 auto; position:relative; z-index:1}
+  .eyebrow{
+    display:inline-flex; align-items:center; gap:8px; letter-spacing:.14em;
+    font-size:12px; font-weight:700; text-transform:uppercase;
+    color:#dff0ff; padding:6px 12px; border:1px solid rgba(255,255,255,.35);
+    border-radius:999px; background:rgba(255,255,255,.08);
+  }
+  .hero h1{
+    margin:20px 0 6px; font-size:clamp(30px,6.2vw,54px); line-height:1.12;
+    font-weight:800; letter-spacing:-.01em;
+  }
+  .hero h1 .dot{color:var(--vermilion)}
+  .hero .sub{
+    margin:0; font-size:clamp(16px,2.6vw,22px); font-weight:600; color:#eaf4ff;
+  }
+  .hero .lede{
+    margin:20px 0 0; max-width:760px; font-size:clamp(15px,2vw,18px);
+    color:#f0f6fd; font-weight:400;
+  }
+  .badges{display:flex; flex-wrap:wrap; gap:10px; margin-top:26px}
+  .badge{
+    display:inline-flex; align-items:center; gap:8px; font-size:13px; font-weight:600;
+    padding:8px 14px; border-radius:10px; background:rgba(255,255,255,.12);
+    border:1px solid rgba(255,255,255,.25); color:#fff; backdrop-filter:blur(2px);
+  }
+  .badge.status{background:var(--vermilion); border-color:transparent}
+  .badge.status::before{content:""; width:8px; height:8px; border-radius:50%; background:#fff}
+  .badge b{color:#fff}
+  .badge code{font-family:var(--mono); font-size:12px; color:#fff}
+
+  /* ---------- Layout ---------- */
+  .wrap{max-width:1180px; margin:0 auto; padding:0 24px}
+  .layout{
+    display:grid; grid-template-columns:236px minmax(0,1fr); gap:46px;
+    padding:48px 0 8px;
+  }
+  .side{position:sticky; top:20px; align-self:start; z-index:20}
+  .toc{
+    border:1px solid var(--border); border-radius:14px; background:var(--paper-alt);
+    padding:6px 6px; box-shadow:var(--shadow);
+  }
+  .toc summary{
+    display:none; cursor:pointer; font-weight:700; padding:12px 14px; list-style:none;
+    color:var(--navy);
+  }
+  .toc summary::-webkit-details-marker{display:none}
+  .toc-cap{
+    font-size:11px; font-weight:800; letter-spacing:.16em; text-transform:uppercase;
+    color:var(--muted); padding:12px 14px 6px;
+  }
+  .toc-list{list-style:none; margin:0; padding:0 6px 8px}
+  .toc-list li{margin:0}
+  .toc-list a{
+    display:flex; gap:10px; align-items:baseline; padding:8px 10px; border-radius:9px;
+    color:var(--ink-soft); font-size:14px; font-weight:600; line-height:1.4;
+    border-left:2px solid transparent; transition:background .15s, color .15s;
+  }
+  .toc-list a .n{color:var(--navy); font-family:var(--mono); font-size:12px; min-width:20px}
+  .toc-list a:hover{background:var(--navy-tint); text-decoration:none}
+  .toc-list a.active{background:var(--navy-tint); color:var(--navy); border-left-color:var(--vermilion)}
+
+  main{min-width:0}
+  section{margin:0 0 52px; scroll-margin-top:24px}
+  .sec-head{display:flex; align-items:center; gap:14px; margin:0 0 18px}
+  .sec-num{
+    flex:0 0 auto; width:40px; height:40px; border-radius:11px; display:grid; place-items:center;
+    font-family:var(--mono); font-weight:700; font-size:16px; color:#fff;
+    background:linear-gradient(135deg,var(--navy),var(--navy-dark));
+    box-shadow:0 4px 12px rgba(1,58,102,.22);
+  }
+  .sec-head h2{margin:0; font-size:clamp(21px,3.4vw,28px); font-weight:800; letter-spacing:-.01em}
+  .sec-head .kicker{display:block; font-size:12px; font-weight:700; letter-spacing:.12em; color:var(--vermilion); text-transform:uppercase}
+  h3{font-size:18px; font-weight:800; margin:30px 0 12px; color:var(--ink); display:flex; align-items:center; gap:9px}
+  h3::before{content:""; width:6px; height:18px; border-radius:3px; background:var(--vermilion)}
+  p{margin:0 0 14px}
+  .lead{font-size:17px; color:var(--ink)}
+  .muted{color:var(--muted)}
+
+  /* ---------- Cards / callouts ---------- */
+  .card{
+    border:1px solid var(--border); border-radius:14px; background:var(--paper);
+    padding:22px 22px; box-shadow:var(--shadow);
+  }
+  .grid-2{display:grid; grid-template-columns:1fr 1fr; gap:16px}
+  ul.clean, ul.check{margin:0; padding:0; list-style:none}
+  ul.clean li, ul.check li{position:relative; padding:6px 0 6px 26px; margin:0}
+  ul.clean li::before{content:""; position:absolute; left:4px; top:15px; width:8px; height:8px; border-radius:2px; background:var(--navy); transform:rotate(45deg)}
+  ul.check li::before{content:"✓"; position:absolute; left:2px; top:6px; color:var(--vermilion); font-weight:800}
+  ol.steps-list{margin:0; padding-left:22px}
+  ol.steps-list li{margin:0 0 10px; padding-left:4px}
+
+  .chips{display:flex; flex-wrap:wrap; gap:8px; margin:6px 0 4px}
+  .chip{
+    font-size:13px; font-weight:600; padding:6px 12px; border-radius:999px;
+    background:var(--navy-tint); color:var(--navy-dark); border:1px solid #d5e6f6;
+  }
+  code.k{
+    font-family:var(--mono); font-size:.88em; background:var(--navy-tint); color:var(--navy-dark);
+    padding:2px 7px; border-radius:6px; border:1px solid #d9e7f5; white-space:nowrap;
+  }
+
+  .note{
+    border-left:4px solid var(--vermilion); background:var(--vermilion-tint);
+    border-radius:0 10px 10px 0; padding:14px 18px; margin:16px 0;
+  }
+  .note b{color:#b8320d}
+  .note.blue{border-left-color:var(--navy); background:var(--navy-tint2)}
+  .note.blue b{color:var(--navy-dark)}
+
+  /* ---------- Tables ---------- */
+  .table-wrap{overflow-x:auto; border:1px solid var(--border); border-radius:12px; box-shadow:var(--shadow); -webkit-overflow-scrolling:touch}
+  table{border-collapse:collapse; width:100%; min-width:520px; font-size:14.5px}
+  thead th{
+    background:linear-gradient(180deg,var(--navy),var(--navy-dark)); color:#fff; text-align:left;
+    font-weight:700; padding:12px 16px; white-space:nowrap; font-size:13.5px; letter-spacing:.02em;
+  }
+  tbody td{padding:12px 16px; border-top:1px solid var(--border); vertical-align:top}
+  tbody tr:nth-child(even){background:var(--paper-alt)}
+  tbody tr:hover{background:var(--navy-tint2)}
+  td .req{color:var(--vermilion); font-weight:800}
+  td code{font-family:var(--mono); font-size:.86em; color:var(--navy-dark); background:var(--navy-tint); padding:1px 6px; border-radius:5px}
+  .col-arg{white-space:nowrap; font-weight:600}
+  .center{text-align:center}
+
+  /* ---------- Code / tree ---------- */
+  .code-wrap{
+    overflow-x:auto; border-radius:12px; background:var(--code-bg);
+    box-shadow:var(--shadow); -webkit-overflow-scrolling:touch;
+  }
+  .code-wrap .code-title{
+    color:#9fb2c8; font-size:12px; font-family:var(--mono); padding:12px 18px 0;
+    letter-spacing:.03em;
+  }
+  pre{margin:0; padding:16px 18px 20px}
+  pre code{font-family:var(--mono); font-size:13px; line-height:1.75; color:var(--code-fg); white-space:pre}
+  pre code .c{color:var(--code-comment)}
+
+  /* ---------- Pipeline steps ---------- */
+  .pipeline{display:flex; align-items:stretch; margin:6px 0 8px}
+  .pstep{
+    flex:1 1 0; min-width:0; background:var(--paper); border:1px solid var(--border);
+    border-top:4px solid var(--navy); border-radius:12px; padding:16px 14px; text-align:center;
+    box-shadow:var(--shadow); display:flex; flex-direction:column; align-items:center; gap:8px;
+  }
+  .pstep .pn{
+    width:34px; height:34px; border-radius:50%; display:grid; place-items:center;
+    background:var(--navy); color:#fff; font-weight:800; font-family:var(--mono); font-size:15px;
+  }
+  .pstep .pt{font-weight:800; font-size:14.5px; line-height:1.4; color:var(--ink)}
+  .pstep .pd{font-size:12px; color:var(--muted); line-height:1.5}
+  .pstep:nth-child(5){border-top-color:var(--vermilion)}
+  .pstep:nth-child(5) .pn{background:var(--vermilion)}
+  .pipe-arrow{flex:0 0 auto; align-self:center; color:var(--border-strong); font-size:22px; padding:0 4px; font-weight:700}
+
+  .phase{
+    border:1px solid var(--border); border-radius:14px; background:var(--paper);
+    box-shadow:var(--shadow); margin:16px 0; overflow:hidden;
+  }
+  .phase-head{
+    display:flex; align-items:center; gap:12px; padding:16px 20px;
+    background:linear-gradient(180deg,var(--navy-tint2),var(--paper)); border-bottom:1px solid var(--border);
+  }
+  .phase-tag{
+    flex:0 0 auto; font-family:var(--mono); font-size:12px; font-weight:800; color:#fff;
+    background:var(--navy); padding:5px 10px; border-radius:8px; letter-spacing:.04em;
+  }
+  .phase-head h4{margin:0; font-size:16.5px; font-weight:800}
+  .phase-head .role{
+    margin-left:auto; font-size:12px; font-weight:700; color:var(--navy-dark);
+    background:var(--navy-tint); padding:4px 10px; border-radius:999px; border:1px solid #d5e6f6; white-space:nowrap;
+  }
+  .phase-body{padding:16px 20px}
+  .phase-body p:last-child, .phase-body ul:last-child{margin-bottom:0}
+
+  /* ---------- Score bars ---------- */
+  .score-total{
+    display:flex; align-items:baseline; gap:10px; margin:6px 0 18px;
+    font-weight:800; color:var(--navy-dark);
+  }
+  .score-total .big{font-size:34px; font-family:var(--mono); color:var(--navy)}
+  .score-total .lbl{font-size:13px; color:var(--muted); font-weight:600}
+  .score-card{
+    border:1px solid var(--border); border-radius:13px; background:var(--paper);
+    padding:16px 18px; margin:12px 0; box-shadow:var(--shadow);
+  }
+  .score-top{display:flex; align-items:center; gap:12px; margin-bottom:12px}
+  .score-badge{
+    flex:0 0 auto; width:34px; height:34px; border-radius:9px; display:grid; place-items:center;
+    background:linear-gradient(135deg,var(--navy),var(--navy-dark)); color:#fff; font-weight:800; font-size:16px;
+  }
+  .score-card.hot .score-badge{background:linear-gradient(135deg,var(--vermilion),#d8330b)}
+  .score-name{font-weight:800; font-size:15.5px; min-width:0}
+  .score-method{
+    margin-left:8px; font-size:11px; font-weight:700; color:var(--muted);
+    background:var(--paper-alt); border:1px solid var(--border); padding:2px 8px; border-radius:999px; white-space:nowrap;
+  }
+  .score-num{margin-left:auto; font-family:var(--mono); font-weight:800; font-size:22px; color:var(--navy); white-space:nowrap}
+  .score-num small{font-size:12px; color:var(--muted); font-weight:600; margin-left:2px}
+  .score-card.hot .score-num{color:var(--vermilion)}
+  .score-track{height:12px; border-radius:999px; background:var(--paper-alt); border:1px solid var(--border); overflow:hidden}
+  .score-fill{height:100%; border-radius:999px; background:linear-gradient(90deg,var(--navy),#2a90d8)}
+  .score-card.hot .score-fill{background:linear-gradient(90deg,var(--vermilion),#ff7a52)}
+  .score-items{margin:12px 0 0; font-size:13.5px; color:var(--ink-soft); line-height:1.7}
+
+  /* ---------- Footer ---------- */
+  footer{
+    margin-top:20px; background:var(--ink); color:#cfc9c6; padding:40px 24px;
+  }
+  .foot-inner{max-width:1180px; margin:0 auto; display:flex; flex-wrap:wrap; gap:18px; justify-content:space-between; align-items:center}
+  .foot-brand{font-weight:800; color:#fff; font-size:18px; letter-spacing:.02em}
+  .foot-brand .dot{color:var(--vermilion)}
+  .foot-meta{font-size:13px; color:#9a938f; line-height:1.7}
+  .foot-meta code{font-family:var(--mono); color:#d9d2ce}
+
+  /* ---------- Responsive ---------- */
+  @media (min-width:921px){
+    .toc:not([open]) .toc-list{display:block}
+  }
+  @media (max-width:920px){
+    .layout{grid-template-columns:1fr; gap:16px; padding:28px 0 8px}
+    .side{position:sticky; top:8px}
+    .toc summary{display:block}
+    .toc-cap{display:none}
+    .toc[open] summary{border-bottom:1px solid var(--border); margin-bottom:4px}
+    .toc-list{max-height:52vh; overflow:auto}
+    .grid-2{grid-template-columns:1fr}
+  }
+  @media (max-width:720px){
+    body{font-size:15px}
+    .hero{padding:48px 20px 40px}
+    .pipeline{flex-direction:column}
+    .pipe-arrow{transform:rotate(90deg); padding:6px 0}
+    .pstep{flex-direction:row; text-align:left; justify-content:flex-start}
+    .pstep .pt{font-size:15px}
+    .phase-head{flex-wrap:wrap}
+    .phase-head .role{margin-left:0}
+    .score-num{font-size:19px}
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="hero-inner">
+    <span class="eyebrow">SPEC · 設計書</span>
+    <h1>llmo-optimizer<span class="dot">.</span></h1>
+    <p class="sub">LLMO対策 診断・実装システム</p>
+    <p class="lede">対象URLを1本入れるだけで、生成AI検索（ChatGPT Search / Perplexity / Google AI Overviews / Claude 等）に<strong>引用・言及されやすくするための施策を診断し、実装ファイル一式まで生成する</strong>。</p>
+    <div class="badges">
+      <span class="badge status">設計承認済み（実装前）</span>
+      <span class="badge">作成日 <b>2026-07-14</b></span>
+      <span class="badge">起動 <code>/llmo &lt;URL&gt;</code></span>
+      <span class="badge">方式 <b>2段階</b>（V1 = スキル）</span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="layout">
+    <aside class="side">
+      <details class="toc" open>
+        <summary>目次を開く</summary>
+        <div class="toc-cap">目次</div>
+        <nav>
+          <ol class="toc-list">
+            <li><a href="#s1"><span class="n">01</span>目的</a></li>
+            <li><a href="#s2"><span class="n">02</span>入出力</a></li>
+            <li><a href="#s3"><span class="n">03</span>パイプライン（5フェーズ）</a></li>
+            <li><a href="#s4"><span class="n">04</span>静的診断の配点</a></li>
+            <li><a href="#s5"><span class="n">05</span>モデル配分</a></li>
+            <li><a href="#s6"><span class="n">06</span>エラーハンドリング</a></li>
+            <li><a href="#s7"><span class="n">07</span>完成の定義（DoD）</a></li>
+            <li><a href="#s8"><span class="n">08</span>資産規律</a></li>
+            <li><a href="#s9"><span class="n">09</span>将来拡張（V2）</a></li>
+          </ol>
+        </nav>
+      </details>
+    </aside>
+
+    <main>
+
+      <!-- 01 目的 -->
+      <section id="s1">
+        <div class="sec-head">
+          <div class="sec-num">01</div>
+          <div><span class="kicker">Purpose</span><h2>目的</h2></div>
+        </div>
+        <p class="lead">対象URLを1本入れるだけで、生成AI検索に<strong>引用・言及されやすくするための施策（LLMO対策）を診断し、実装ファイル一式まで生成する</strong>。診断は任意サイトに実行でき、再診断でビフォー／アフターの効果を実測比較できる。</p>
+        <div class="chips" aria-label="対象の生成AI検索エンジン">
+          <span class="chip">ChatGPT Search</span>
+          <span class="chip">Perplexity</span>
+          <span class="chip">Google AI Overviews</span>
+          <span class="chip">Claude</span>
+        </div>
+        <div class="card" style="margin-top:16px">
+          <ul class="clean">
+            <li>診断は任意サイトに対して実行可能（顧客サイト含む）。</li>
+            <li>実装の直接適用は管理権限のあるサイト（GitHub管理等）のみ。他社サイトへは<strong>納品物（ファイル＋手順書）</strong>として提供する。</li>
+            <li>再診断（<code class="k">--recheck</code>）でビフォー／アフターの効果を実測比較できる。</li>
+          </ul>
+        </div>
+        <div class="note blue">
+          <b>方式裁定：2段階。</b> V1 = Claude Code スキルとして実装し、実績が出たら別プロジェクトでのアプリ化を検討する。
+        </div>
+      </section>
+
+      <!-- 02 入出力 -->
+      <section id="s2">
+        <div class="sec-head">
+          <div class="sec-num">02</div>
+          <div><span class="kicker">Input / Output</span><h2>入出力</h2></div>
+        </div>
+
+        <h3>入力</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>引数</th><th class="center">必須</th><th class="center">既定値</th><th>説明</th></tr>
+            </thead>
+            <tbody>
+              <tr><td class="col-arg"><code>&lt;URL&gt;</code></td><td class="center"><span class="req">✔</span></td><td class="center">—</td><td>対象サイトのURL（トップページ推奨）</td></tr>
+              <tr><td class="col-arg"><code>--pages N</code></td><td class="center">—</td><td class="center">10</td><td>クロールする主要ページ数の上限</td></tr>
+              <tr><td class="col-arg"><code>--questions N</code></td><td class="center">—</td><td class="center">10</td><td>実測チェックの想定質問数</td></tr>
+              <tr><td class="col-arg"><code>--recheck</code></td><td class="center">—</td><td class="center">off</td><td>前回診断JSONと比較するビフォー／アフターモード</td></tr>
+              <tr><td class="col-arg"><code>--apply</code></td><td class="center">—</td><td class="center">off</td><td>権限のあるサイトへの直接適用（<strong>承認後のみ</strong>実行）</td></tr>
+              <tr><td class="col-arg"><code>--no-pptx</code></td><td class="center">—</td><td class="center">off</td><td>PPTサマリを省略しHTMLのみ</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>出力</h3>
+        <p class="muted">保存先：<strong>03_出力フォルダ</strong> / <code class="k">llmo_&lt;ドメイン&gt;_&lt;YYYYMMDD&gt;/</code></p>
+        <div class="code-wrap">
+          <div class="code-title">出力フォルダ構造</div>
+          <pre><code>llmo_&lt;domain&gt;_&lt;YYYYMMDD&gt;/
+├── report.html              <span class="c"># ① HTML詳細レポート（スコアダッシュボード）</span>
+├── summary.pptx             <span class="c"># ② PPTサマリ 約10枚（株主総会レベル）</span>
+├── deliverables/            <span class="c"># ③ 実装ファイル一式（納品物）</span>
+│   ├── llms.txt
+│   ├── robots_txt_追記案.txt
+│   ├── jsonld/&lt;page&gt;.jsonld.html   <span class="c"># ページ別 JSON-LD スニペット</span>
+│   ├── faq_section.html            <span class="c"># FAQセクションHTML案</span>
+│   ├── page_improvements.md        <span class="c"># 主要ページ改善案（見出し・メタ・結論ファースト書き換え）</span>
+│   └── README_適用手順書.md
+├── data/
+│   ├── crawl/               <span class="c"># Phase 1 生データ（HTML・robots.txt等）</span>
+│   ├── static_audit.json    <span class="c"># Phase 2 診断結果（項目別判定＋スコア）</span>
+│   └── citation_check.json  <span class="c"># Phase 3 実測結果（質問別の引用有無・競合状況）</span>
+└── run_meta.json            <span class="c"># 実行条件（URL・日付・引数）— recheck の突合キー</span></code></pre>
+        </div>
+        <div class="note blue" style="margin-top:16px">
+          加えて、<b>Chatwork マイチャットに5行要約を投稿</b>する。
+        </div>
+      </section>
+
+      <!-- 03 パイプライン -->
+      <section id="s3">
+        <div class="sec-head">
+          <div class="sec-num">03</div>
+          <div><span class="kicker">Pipeline</span><h2>パイプライン（5フェーズ）</h2></div>
+        </div>
+
+        <div class="pipeline">
+          <div class="pstep"><div class="pn">1</div><div class="pt">クロール・収集</div><div class="pd">決定論スクリプト</div></div>
+          <div class="pipe-arrow">→</div>
+          <div class="pstep"><div class="pn">2</div><div class="pt">静的診断</div><div class="pd">100点・約40項目</div></div>
+          <div class="pipe-arrow">→</div>
+          <div class="pstep"><div class="pn">3</div><div class="pt">実測チェック</div><div class="pd">引用測定</div></div>
+          <div class="pipe-arrow">→</div>
+          <div class="pstep"><div class="pn">4</div><div class="pt">実装ファイル生成</div><div class="pd">納品物一式</div></div>
+          <div class="pipe-arrow">→</div>
+          <div class="pstep"><div class="pn">5</div><div class="pt">レポート生成</div><div class="pd">HTML / PPT / Chatwork</div></div>
+        </div>
+
+        <div class="phase">
+          <div class="phase-head"><span class="phase-tag">Phase 1</span><h4>クロール・収集</h4><span class="role">決定論スクリプト</span></div>
+          <div class="phase-body">
+            <ul class="clean">
+              <li><code class="k">scripts/crawl.mjs</code>（Node・Windows native）：トップページ取得 → sitemap.xml／内部リンクから主要ページを最大 <code class="k">--pages</code> 枚取得。</li>
+              <li>取得対象：各ページHTML、robots.txt、llms.txt／llms-full.txt、sitemap.xml、レスポンスタイム。</li>
+              <li>抽出：JSON-LD、meta／OGP、見出し構造、本文テキスト、更新日らしき日付。</li>
+              <li><strong>JSレンダリング依存度</strong>：素のHTMLの本文文字数 vs レンダリング後の差を推定（AIクローラはJS非実行のため重要指標）。</li>
+              <li>失敗時フォールバック：WebFetch → Scrapling MCP → web-scraper スキルの順。</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="phase">
+          <div class="phase-head"><span class="phase-tag">Phase 2</span><h4>静的診断</h4><span class="role">決定論チェック＋LLM評価</span></div>
+          <div class="phase-body">
+            <p>100点満点・約40項目で診断する。カテゴリ別の配点は <a href="#s4">04. 静的診断の配点</a> を参照。</p>
+            <ul class="clean">
+              <li>決定論部分は <code class="k">scripts/audit_static.mjs</code>、LLM評価は sonnet サブエージェントに委譲（項目別 JSON で返させる）。</li>
+              <li>出力：<code class="k">static_audit.json</code>（項目ごとに 判定／根拠／改善アクション／インパクト〈高中低〉／工数〈高中低〉）。</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="phase">
+          <div class="phase-head"><span class="phase-tag">Phase 3</span><h4>実測チェック（引用測定）</h4><span class="role">sonnet-runner</span></div>
+          <div class="phase-body">
+            <ol class="steps-list">
+              <li>サイトの業種・サービスを Phase 1 の本文から特定し、<strong>ブランド名を含まない想定質問</strong>を <code class="k">--questions</code> 問生成する（例：「◯◯業界 おすすめ 会社」「◯◯とは」「◯◯ 比較」＋ブランド指名質問を2問だけ混ぜる）。</li>
+              <li>各質問を WebSearch で検索し、対象ドメインが検索上位・引用に現れるかを記録（V1 は WebSearch 経由の近似測定。Perplexity API キーが <code class="k">~/.env</code> にあれば併用測定に拡張）。</li>
+              <li>競合ドメインの出現状況も記録し、「誰に負けているか」を可視化する。</li>
+              <li>出力：<code class="k">citation_check.json</code>（質問／引用有無／順位相当／出現競合）→ 引用率スコアを算出。</li>
+            </ol>
+            <div class="note"><b>縮退モード：</b> 検索レート制限時は質問数を半減して続行し、レポートに縮退実行を明記する（正直報告）。</div>
+          </div>
+        </div>
+
+        <div class="phase">
+          <div class="phase-head"><span class="phase-tag">Phase 4</span><h4>実装ファイル生成（納品物一式）</h4><span class="role">opus-builder 委譲</span></div>
+          <div class="phase-body">
+            <ul class="clean">
+              <li>llms.txt（サイト要約＋主要ページ一覧、llmstxt.org 形式）。</li>
+              <li>robots.txt 追記案（AIクローラ許可行のみの差分形式）。</li>
+              <li>ページ別 JSON-LD スニペット（コピペ可能な <code class="k">&lt;script type="application/ld+json"&gt;</code> 形式）。</li>
+              <li>FAQセクションHTML案（既存コンテンツから想定質問に答える形で逆算生成）。</li>
+              <li>主要ページ改善案（見出し・メタ・結論ファースト書き換え。Before／After 対比形式）。</li>
+              <li>README_適用手順書.md（CMS別の適用手順：WordPress／静的サイト／GitHub Pages）。</li>
+            </ul>
+            <div class="note"><b><code class="k" style="background:transparent;border:none;color:#b8320d;padding:0">--apply</code> 指定時のみ：</b> 対象がローカルclone済みGitHub管理サイトであることを確認 → 変更内容をユーザーに提示 → <strong>承認後に</strong>ブランチ作成・適用・PR作成。承認なしの直接適用は行わない。</div>
+          </div>
+        </div>
+
+        <div class="phase">
+          <div class="phase-head"><span class="phase-tag">Phase 5</span><h4>レポート生成</h4><span class="role">opus-builder ＋ scripts</span></div>
+          <div class="phase-body">
+            <ul class="clean">
+              <li><strong>HTML詳細レポート</strong>（opus-builder 委譲・web-artifacts-builder 水準）：総合スコア（100点）／カテゴリ別レーダー／項目別判定表／施策優先度マトリクス（インパクト×工数）／実測結果表／recheck 時はビフォー・アフター差分。</li>
+              <li><strong>PPTサマリ約10枚</strong>（pptxgenjs・Windows native node）：表紙／総合スコア／4カテゴリ診断／実測結果／優先施策トップ5／期待効果／次のステップ。視認性は VISIBILITY_STANDARD.md 準拠（投影モード：本文24pt+）、pptx_qa 基盤（COM→PNG）で視覚QA。</li>
+              <li><strong>Chatwork 5行要約</strong>：スコア・引用率・トップ施策3つ・成果物パス。</li>
+            </ul>
+          </div>
+        </div>
+
+        <h3>再診断モード（<code class="k">--recheck</code>）</h3>
+        <div class="card">
+          <ul class="clean">
+            <li>同一ドメインの過去 <code class="k">run_meta.json</code> を検索 → 直近の <code class="k">static_audit.json</code>／<code class="k">citation_check.json</code> と突合。</li>
+            <li>スコア差分・引用率差分・改善／悪化項目をレポートに追加表示。</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- 04 静的診断の配点 -->
+      <section id="s4">
+        <div class="sec-head">
+          <div class="sec-num">04</div>
+          <div><span class="kicker">Scoring</span><h2>静的診断の配点</h2></div>
+        </div>
+        <p>Phase 2 の静的診断は <strong>100点満点・約40項目</strong>。4カテゴリに配点し、C（コンテンツAI適合性）を最重点に置く。</p>
+        <div class="score-total"><span class="big">100</span><span class="lbl">点満点 ／ A 25 ＋ B 25 ＋ C 30 ＋ D 20</span></div>
+
+        <div class="score-card">
+          <div class="score-top">
+            <div class="score-badge">A</div>
+            <div class="score-name">AIクローラビリティ<span class="score-method">決定論</span></div>
+            <div class="score-num">25<small>点</small></div>
+          </div>
+          <div class="score-track"><div class="score-fill" style="width:83.3%"></div></div>
+          <p class="score-items">robots.txt の AIボット許可（GPTBot／ClaudeBot／PerplexityBot／Google-Extended／CCBot）、llms.txt 有無、sitemap、SSR度、canonical、応答速度。</p>
+        </div>
+
+        <div class="score-card">
+          <div class="score-top">
+            <div class="score-badge">B</div>
+            <div class="score-name">構造化データ・セマンティクス<span class="score-method">決定論中心</span></div>
+            <div class="score-num">25<small>点</small></div>
+          </div>
+          <div class="score-track"><div class="score-fill" style="width:83.3%"></div></div>
+          <p class="score-items">JSON-LD（Organization／FAQPage／Article／BreadcrumbList／Product）、見出し階層の正しさ、meta／OGP、日付鮮度。</p>
+        </div>
+
+        <div class="score-card hot">
+          <div class="score-top">
+            <div class="score-badge">C</div>
+            <div class="score-name">コンテンツAI適合性<span class="score-method">LLM評価（sonnet）</span></div>
+            <div class="score-num">30<small>点</small></div>
+          </div>
+          <div class="score-track"><div class="score-fill" style="width:100%"></div></div>
+          <p class="score-items">結論ファースト構造、定義文（「XはYである」形式）、FAQ形式の有無、一次情報・数値データ、E-E-A-T（著者・会社情報・出典明示）、1ページ1トピック性。</p>
+        </div>
+
+        <div class="score-card">
+          <div class="score-top">
+            <div class="score-badge">D</div>
+            <div class="score-name">エンティティ・外部シグナル<span class="score-method">混合</span></div>
+            <div class="score-num">20<small>点</small></div>
+          </div>
+          <div class="score-track"><div class="score-fill" style="width:66.7%"></div></div>
+          <p class="score-items">社名／サービス名のエンティティ明確性、sameAs（SNS・Wikipedia等）、NAP一貫性、外部での言及（WebSearch サンプリング）。</p>
+        </div>
+      </section>
+
+      <!-- 05 モデル配分 -->
+      <section id="s5">
+        <div class="sec-head">
+          <div class="sec-num">05</div>
+          <div><span class="kicker">Model Allocation</span><h2>モデル配分（4層体制準拠）</h2></div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>工程</th><th>担当</th></tr></thead>
+            <tbody>
+              <tr><td>パイプライン統括・裁定</td><td>メイン（司令塔）</td></tr>
+              <tr><td>クロール・決定論チェック・スコア集計</td><td>scripts（LLM不使用）</td></tr>
+              <tr><td>コンテンツAI適合性の評価（Phase 2-C）</td><td>sonnet-runner</td></tr>
+              <tr><td>想定質問生成・実測結果の解釈（Phase 3）</td><td>sonnet-runner</td></tr>
+              <tr><td>実装ファイル生成・HTMLレポート（Phase 4-5）</td><td>opus-builder</td></tr>
+              <tr><td>PPT組み立て・視覚QA</td><td>scripts ＋ sonnet-runner</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 06 エラーハンドリング -->
+      <section id="s6">
+        <div class="sec-head">
+          <div class="sec-num">06</div>
+          <div><span class="kicker">Error Handling</span><h2>エラーハンドリング</h2></div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>事象</th><th>対応</th></tr></thead>
+            <tbody>
+              <tr><td>クロール失敗（JS依存サイト・WAF）</td><td>Scrapling → web-browser エージェントの順でフォールバック。全滅時は取得できた範囲で診断し制約を明記。</td></tr>
+              <tr><td>WebSearch レート制限</td><td>質問数を半減して続行、縮退実行をレポートに明記。</td></tr>
+              <tr><td>PPT生成失敗</td><td>HTMLのみで納品し、失敗を正直報告（偽の成功禁止）。</td></tr>
+              <tr><td>robots.txt がクロール拒否</td><td>診断は公開情報の範囲で実施し、拒否されている事実自体を診断項目として報告。</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 07 DoD -->
+      <section id="s7">
+        <div class="sec-head">
+          <div class="sec-num">07</div>
+          <div><span class="kicker">Definition of Done</span><h2>完成の定義（DoD）</h2></div>
+        </div>
+        <div class="card">
+          <ol class="steps-list">
+            <li><strong>実測1回成功：</strong> comix.co.jp を対象に <code class="k">/llmo https://comix.co.jp</code> を実行し、成果物一式（report.html／summary.pptx／deliverables/／Chatwork投稿）が実際に生成・送信される。</li>
+            <li><strong>独立経路の証拠：</strong> 03_出力フォルダの ls 実測（ファイルサイズ・枚数）、PPTは COM→PNG で目視QA、Chatworkは投稿レスポンス確認。</li>
+            <li><strong>最後の1マイル：</strong> skill-mapping.md への行追加、CLAUDE.md ショートカット表への <code class="k">/llmo</code> 追加まで含めて完了。</li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- 08 資産規律 -->
+      <section id="s8">
+        <div class="sec-head">
+          <div class="sec-num">08</div>
+          <div><span class="kicker">Asset Discipline</span><h2>資産規律</h2></div>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <h3 style="margin-top:0">ワンイン・ワンアウト</h3>
+            <p style="margin:0">アーカイブ候補 = <code class="k">proposal-win-predictor</code>（既にワンアウト候補として裁定待ち。本スキル導入時に裁定を依頼）。</p>
+          </div>
+          <div class="card">
+            <h3 style="margin-top:0">1行P/L</h3>
+            <ul class="clean" style="margin:0">
+              <li>想定使用頻度 = 月2〜4回（自社1＋顧客案件）</li>
+              <li>代替手段 = 手動LLMO監査（約半日）</li>
+              <li>廃棄条件 = 90日間実行ゼロ かつ 顧客案件での採用ゼロ</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- 09 将来拡張 -->
+      <section id="s9">
+        <div class="sec-head">
+          <div class="sec-num">09</div>
+          <div><span class="kicker">Roadmap</span><h2>将来拡張（V2以降・本SPECのスコープ外）</h2></div>
+        </div>
+        <div class="card">
+          <ul class="clean">
+            <li>スタンドアロンWebアプリ化（社員・顧客がセルフサービスでURL投入）。</li>
+            <li>Perplexity／ChatGPT API による多エンジン実測。</li>
+            <li>定期ウォッチ（cron で月次再診断→スコア推移レポート）。</li>
+            <li>顧客向けSKU化（SKU1「AI導入前アセスメント」の姉妹商品としての価格設計）。</li>
+          </ul>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<footer>
+  <div class="foot-inner">
+    <div>
+      <div class="foot-brand">株式会社コミクス<span class="dot">.</span></div>
+      <div class="foot-meta">llmo-optimizer — LLMO対策 診断・実装システム 設計書</div>
+    </div>
+    <div class="foot-meta">
+      作成日 <code>2026-07-14</code> ／ ステータス：設計承認済み（実装前）<br>
+      起動：<code>/llmo &lt;URL&gt;</code> ／ 方式：2段階（V1 = Claude Code スキル）
+    </div>
+  </div>
+</footer>
+
+<script>
+  (function(){
+    var links = Array.prototype.slice.call(document.querySelectorAll('.toc-list a'));
+    var map = {};
+    links.forEach(function(a){
+      var id = a.getAttribute('href').slice(1);
+      var el = document.getElementById(id);
+      if(el) map[id] = a;
+    });
+    if(!('IntersectionObserver' in window)) return;
+    var current = null;
+    var obs = new IntersectionObserver(function(entries){
+      entries.forEach(function(e){
+        if(e.isIntersecting){
+          if(current) current.classList.remove('active');
+          current = map[e.target.id];
+          if(current) current.classList.add('active');
+        }
+      });
+    }, {rootMargin:'-10% 0px -70% 0px', threshold:0});
+    Object.keys(map).forEach(function(id){
+      var s = document.getElementById(id);
+      if(s) obs.observe(s);
+    });
+  })();
+</script>
+</body>
+</html>
