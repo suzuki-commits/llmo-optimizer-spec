@@ -305,10 +305,10 @@
     <p class="sub">LLMO対策 診断・実装システム</p>
     <p class="lede">対象URLを1本入れるだけで、生成AI検索（ChatGPT Search / Perplexity / Google AI Overviews / Claude 等）に<strong>引用・言及されやすくするための施策を診断し、実装ファイル一式まで生成する</strong>。</p>
     <div class="badges">
-      <span class="badge status">設計承認済み（実装前）</span>
+      <span class="badge status">V1 実装完了・稼働中</span>
       <span class="badge">作成日 <b>2026-07-14</b></span>
       <span class="badge">起動 <code>/llmo &lt;URL&gt;</code></span>
-      <span class="badge">方式 <b>2段階</b>（V1 = スキル）</span>
+      <span class="badge">方式 <b>2段構成</b>（V1スキル＋V2アプリ）</span>
     </div>
   </div>
 </header>
@@ -322,14 +322,15 @@
         <nav>
           <ol class="toc-list">
             <li><a href="#s1"><span class="n">01</span>目的</a></li>
-            <li><a href="#s2"><span class="n">02</span>入出力</a></li>
-            <li><a href="#s3"><span class="n">03</span>パイプライン（5フェーズ）</a></li>
-            <li><a href="#s4"><span class="n">04</span>静的診断の配点</a></li>
-            <li><a href="#s5"><span class="n">05</span>モデル配分</a></li>
-            <li><a href="#s6"><span class="n">06</span>エラーハンドリング</a></li>
-            <li><a href="#s7"><span class="n">07</span>完成の定義（DoD）</a></li>
-            <li><a href="#s8"><span class="n">08</span>資産規律</a></li>
-            <li><a href="#s9"><span class="n">09</span>将来拡張（V2）</a></li>
+            <li><a href="#s2"><span class="n">02</span>実装状況（2026-07-14）</a></li>
+            <li><a href="#s3"><span class="n">03</span>入出力</a></li>
+            <li><a href="#s4"><span class="n">04</span>パイプライン（5フェーズ）</a></li>
+            <li><a href="#s5"><span class="n">05</span>静的診断の配点</a></li>
+            <li><a href="#s6"><span class="n">06</span>モデル配分</a></li>
+            <li><a href="#s7"><span class="n">07</span>エラーハンドリング</a></li>
+            <li><a href="#s8"><span class="n">08</span>完成の定義（DoD）</a></li>
+            <li><a href="#s9"><span class="n">09</span>資産規律</a></li>
+            <li><a href="#s10"><span class="n">10</span>将来拡張（V2）</a></li>
           </ol>
         </nav>
       </details>
@@ -358,14 +359,54 @@
           </ul>
         </div>
         <div class="note blue">
-          <b>方式裁定：2段階。</b> V1 = Claude Code スキルとして実装し、実績が出たら別プロジェクトでのアプリ化を検討する。
+          <b>方式裁定：2段構成。</b> V1 = Claude Code スキルとして実装済み。加えて、セルフサービス版のWebアプリ（V2）も先行して構築済み。詳細は <a href="#s2">02. 実装状況</a> を参照。
         </div>
       </section>
 
-      <!-- 02 入出力 -->
+      <!-- 02 実装状況 -->
       <section id="s2">
         <div class="sec-head">
           <div class="sec-num">02</div>
+          <div><span class="kicker">Implementation Status</span><h2>実装状況（2026-07-14）</h2></div>
+        </div>
+        <p class="lead">設計から実装フェーズへ移行し、<strong>V1（Claude Code スキル）と V2（Webアプリ版）の2段構成で稼働</strong>している。診断の実行は V1 スキル、セルフサービス診断は V2 アプリが担い、両者は補完関係にある。</p>
+
+        <div class="phase">
+          <div class="phase-head"><span class="phase-tag">V1</span><h4><code class="k">/llmo</code> スキル 完成</h4><span class="role">Claude Code スキル</span></div>
+          <div class="phase-body">
+            <p>クロール → 静的診断（35項目／100点）→ 引用実測 → 実装ファイル一式 → HTML＋PPTレポートのパイプラインが<strong>全フェーズ稼働</strong>。初回実測（自社サイト）は完了済み。</p>
+            <ul class="check">
+              <li>パイプライン5フェーズすべてが本番稼働（診断 → 納品物生成 → レポート）。</li>
+              <li>初回実測（自社サイト）完了済み。</li>
+              <li>コードレビュー指摘（重大2・中7・軽微4）を修正適用・再検証済み。</li>
+            </ul>
+            <div class="note blue">
+              <b>主な堅牢化：</b> 文字コードの堅牢化（Shift_JIS 対応）／JSON-LD パースの堅牢化／配点セルフチェックの導入。
+            </div>
+          </div>
+        </div>
+
+        <div class="phase">
+          <div class="phase-head"><span class="phase-tag">V2</span><h4>Webアプリ版（LLMO Analyzer）構築済み</h4><span class="role">セルフサービス</span></div>
+          <div class="phase-body">
+            <p>URLを入力すると<strong>生成AIが7カテゴリで診断する、セルフサービス型のWebアプリ</strong>として構築済み。<a href="#s10">10. 将来拡張</a>で挙げた「スタンドアロンWebアプリ化」の先行実装にあたる。</p>
+            <ul class="check">
+              <li>URL投入だけで診断が完結するセルフサービス設計。</li>
+              <li>生成AIによる7カテゴリ診断・スコアリング。</li>
+              <li>コードレビュー指摘（重大3・中3・軽微3／SSRF対策等）を修正適用・再検証済み。</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="note">
+          <b>2段構成（補完関係）：</b> 診断の<strong>実行</strong>は V1 スキル（社内オペレーションで対象サイトを診断）、<strong>セルフサービス</strong>は V2 アプリ（URL投入で誰でも診断）。用途に応じて使い分ける。
+        </div>
+      </section>
+
+      <!-- 03 入出力 -->
+      <section id="s3">
+        <div class="sec-head">
+          <div class="sec-num">03</div>
           <div><span class="kicker">Input / Output</span><h2>入出力</h2></div>
         </div>
 
@@ -411,10 +452,10 @@
         </div>
       </section>
 
-      <!-- 03 パイプライン -->
-      <section id="s3">
+      <!-- 04 パイプライン -->
+      <section id="s4">
         <div class="sec-head">
-          <div class="sec-num">03</div>
+          <div class="sec-num">04</div>
           <div><span class="kicker">Pipeline</span><h2>パイプライン（5フェーズ）</h2></div>
         </div>
 
@@ -446,7 +487,7 @@
         <div class="phase">
           <div class="phase-head"><span class="phase-tag">Phase 2</span><h4>静的診断</h4><span class="role">決定論チェック＋LLM評価</span></div>
           <div class="phase-body">
-            <p>100点満点・約40項目で診断する。カテゴリ別の配点は <a href="#s4">04. 静的診断の配点</a> を参照。</p>
+            <p>100点満点・約40項目で診断する。カテゴリ別の配点は <a href="#s5">05. 静的診断の配点</a> を参照。</p>
             <ul class="clean">
               <li>決定論部分は <code class="k">scripts/audit_static.mjs</code>、LLM評価は sonnet サブエージェントに委譲（項目別 JSON で返させる）。</li>
               <li>出力：<code class="k">static_audit.json</code>（項目ごとに 判定／根拠／改善アクション／インパクト〈高中低〉／工数〈高中低〉）。</li>
@@ -502,10 +543,10 @@
         </div>
       </section>
 
-      <!-- 04 静的診断の配点 -->
-      <section id="s4">
+      <!-- 05 静的診断の配点 -->
+      <section id="s5">
         <div class="sec-head">
-          <div class="sec-num">04</div>
+          <div class="sec-num">05</div>
           <div><span class="kicker">Scoring</span><h2>静的診断の配点</h2></div>
         </div>
         <p>Phase 2 の静的診断は <strong>100点満点・約40項目</strong>。4カテゴリに配点し、C（コンテンツAI適合性）を最重点に置く。</p>
@@ -552,10 +593,10 @@
         </div>
       </section>
 
-      <!-- 05 モデル配分 -->
-      <section id="s5">
+      <!-- 06 モデル配分 -->
+      <section id="s6">
         <div class="sec-head">
-          <div class="sec-num">05</div>
+          <div class="sec-num">06</div>
           <div><span class="kicker">Model Allocation</span><h2>モデル配分（4層体制準拠）</h2></div>
         </div>
         <div class="table-wrap">
@@ -573,10 +614,10 @@
         </div>
       </section>
 
-      <!-- 06 エラーハンドリング -->
-      <section id="s6">
+      <!-- 07 エラーハンドリング -->
+      <section id="s7">
         <div class="sec-head">
-          <div class="sec-num">06</div>
+          <div class="sec-num">07</div>
           <div><span class="kicker">Error Handling</span><h2>エラーハンドリング</h2></div>
         </div>
         <div class="table-wrap">
@@ -592,25 +633,25 @@
         </div>
       </section>
 
-      <!-- 07 DoD -->
-      <section id="s7">
+      <!-- 08 DoD -->
+      <section id="s8">
         <div class="sec-head">
-          <div class="sec-num">07</div>
+          <div class="sec-num">08</div>
           <div><span class="kicker">Definition of Done</span><h2>完成の定義（DoD）</h2></div>
         </div>
         <div class="card">
           <ol class="steps-list">
-            <li><strong>実測1回成功：</strong> comix.co.jp を対象に <code class="k">/llmo https://comix.co.jp</code> を実行し、成果物一式（report.html／summary.pptx／deliverables/／Chatwork投稿）が実際に生成・送信される。</li>
+            <li><strong>実測1回成功：</strong> 自社サイトを対象に <code class="k">/llmo &lt;自社サイトURL&gt;</code> を実行し、成果物一式（report.html／summary.pptx／deliverables/／Chatwork投稿）が実際に生成・送信される。</li>
             <li><strong>独立経路の証拠：</strong> 03_出力フォルダの ls 実測（ファイルサイズ・枚数）、PPTは COM→PNG で目視QA、Chatworkは投稿レスポンス確認。</li>
             <li><strong>最後の1マイル：</strong> skill-mapping.md への行追加、CLAUDE.md ショートカット表への <code class="k">/llmo</code> 追加まで含めて完了。</li>
           </ol>
         </div>
       </section>
 
-      <!-- 08 資産規律 -->
-      <section id="s8">
+      <!-- 09 資産規律 -->
+      <section id="s9">
         <div class="sec-head">
-          <div class="sec-num">08</div>
+          <div class="sec-num">09</div>
           <div><span class="kicker">Asset Discipline</span><h2>資産規律</h2></div>
         </div>
         <div class="grid-2">
@@ -629,15 +670,15 @@
         </div>
       </section>
 
-      <!-- 09 将来拡張 -->
-      <section id="s9">
+      <!-- 10 将来拡張 -->
+      <section id="s10">
         <div class="sec-head">
-          <div class="sec-num">09</div>
-          <div><span class="kicker">Roadmap</span><h2>将来拡張（V2以降・本SPECのスコープ外）</h2></div>
+          <div class="sec-num">10</div>
+          <div><span class="kicker">Roadmap</span><h2>将来拡張（V2以降）</h2></div>
         </div>
         <div class="card">
           <ul class="clean">
-            <li>スタンドアロンWebアプリ化（社員・顧客がセルフサービスでURL投入）。</li>
+            <li>スタンドアロンWebアプリ化（社員・顧客がセルフサービスでURL投入）。<strong style="color:var(--vermilion)">✅ 先行実装済み（V2 ／ <a href="#s2">02. 実装状況</a>参照）</strong></li>
             <li>Perplexity／ChatGPT API による多エンジン実測。</li>
             <li>定期ウォッチ（cron で月次再診断→スコア推移レポート）。</li>
             <li>顧客向けSKU化（SKU1「AI導入前アセスメント」の姉妹商品としての価格設計）。</li>
@@ -656,8 +697,8 @@
       <div class="foot-meta">llmo-optimizer — LLMO対策 診断・実装システム 設計書</div>
     </div>
     <div class="foot-meta">
-      作成日 <code>2026-07-14</code> ／ ステータス：設計承認済み（実装前）<br>
-      起動：<code>/llmo &lt;URL&gt;</code> ／ 方式：2段階（V1 = Claude Code スキル）
+      作成日 <code>2026-07-14</code> ／ ステータス：V1 実装完了・稼働中<br>
+      起動：<code>/llmo &lt;URL&gt;</code> ／ 方式：2段構成（V1スキル＋V2アプリ）
     </div>
   </div>
 </footer>
